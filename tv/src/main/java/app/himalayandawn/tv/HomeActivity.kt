@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,13 +20,21 @@ class HomeActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var scene: SceneView
     private lateinit var calendar: DualCalendar
-    private lateinit var tiles: LinearLayout
+    private lateinit var bigRow: LinearLayout
+    private lateinit var roundRow: LinearLayout
     private lateinit var welcome: WelcomeNamesView
+    private lateinit var posters: PosterCollageView
     private val main = Handler(Looper.getMainLooper())
     private var apps: List<AppEntry> = emptyList()
 
+    /** Tiles are rebuilt only when something that affects them changed, so coming back Home is instant. */
+    private var tilesDirty = true
+
     private val packageReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = refreshTiles()
+        override fun onReceive(context: Context, intent: Intent) {
+            tilesDirty = true
+            if (lifecycleStarted) refreshTiles()
+        }
     }
 
     private val screenOnReceiver = object : BroadcastReceiver() {
@@ -34,13 +44,17 @@ class HomeActivity : Activity() {
         }
     }
 
+    private var lifecycleStarted = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_home)
         prefs = Prefs(this)
         scene = findViewById(R.id.scene)
-        tiles = findViewById(R.id.tiles)
+        bigRow = findViewById(R.id.bigRow)
+        roundRow = findViewById(R.id.roundRow)
         welcome = findViewById(R.id.welcomeNames)
+        posters = findViewById(R.id.posters)
         calendar = DualCalendar(findViewById(android.R.id.content))
         val caption = findViewById<TextView>(R.id.sceneCaption)
         scene.onSceneChanged = { caption.text = it.title }
@@ -64,40 +78,45 @@ class HomeActivity : Activity() {
         super.onNewIntent(intent)
         handleIntent(intent)
         // Home pressed while already home: back to the first tile.
-        findViewById<HorizontalScrollView>(R.id.tileScroll).scrollTo(0, 0)
-        tiles.getChildAt(0)?.let { Tiles.focusTarget(it).requestFocus() }
+        bigRow.getChildAt(0)?.requestFocus()
     }
 
-    /** `am start -n app.himalayandawn.tv/.HomeActivity --es scene fewa` jumps to a scene. */
+    /** `am start -n app.ashaarjun.tv/app.himalayandawn.tv.HomeActivity --es scene fewa` jumps to a scene. */
     private fun handleIntent(intent: Intent?) {
         intent?.getStringExtra("scene")?.let { id -> main.postDelayed({ scene.show(id) }, 300) }
     }
 
     override fun onStart() {
         super.onStart()
+        lifecycleStarted = true
+        applyPrefs()
         scene.intervalMs = prefs.sceneIntervalSec * 1000L
         scene.start()
         calendar.start()
-        welcome.show(prefs.welcomeWord, prefs.welcomeNames, DualCalendar.localZone(this))
+        welcome.configure(prefs, DualCalendar.localZone(this))
+        posters.start()
     }
 
     override fun onResume() {
         super.onResume()
-        refreshTiles()
+        if (tilesDirty || bigRow.childCount == 0) refreshTiles()
         checkStorage()
     }
 
     override fun onStop() {
         super.onStop()
+        lifecycleStarted = false
         scene.stop()
         calendar.stop()
         welcome.stop()
+        posters.stop()
         main.removeCallbacksAndMessages(null)
     }
 
-    // Kids mode or pinned apps changed (from adb, the welcome screen or the app menu).
-    private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "kidsMode" || key == "pinned" || key == "kidsApps") main.post { refreshTiles() }
+    // Kids mode, pinned apps or a look setting changed (from adb, the welcome screen, the app menu or settings).
+    private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        tilesDirty = true
+        if (lifecycleStarted) main.post { refreshTiles() }
     }
 
     override fun onDestroy() {
@@ -110,6 +129,27 @@ class HomeActivity : Activity() {
     // Home has nowhere to go back to.
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
         if (keyCode == KeyEvent.KEYCODE_BACK) true else super.onKeyDown(keyCode, event)
+
+    private fun vis(show: Boolean) = if (show) View.VISIBLE else View.GONE
+
+    /** Applies the show/hide, glass and darkening settings to the fixed parts of the screen. */
+    private fun applyPrefs() {
+        findViewById<View>(R.id.clockBlock).visibility = vis(prefs.showClock)
+        findViewById<View>(R.id.nepalPanel).visibility = vis(prefs.showNepal)
+        findViewById<View>(R.id.festivalBlock).visibility = vis(prefs.showFestivals)
+        val right = findViewById<View>(R.id.rightCol)
+        right.visibility = vis(prefs.showNepal || prefs.showFestivals)
+        right.background = GradientDrawable().apply {
+            setColor(Color.argb(prefs.glassPct * 255 / 100, 14, 18, 40))
+            cornerRadius = Tiles.dp(this@HomeActivity, 16f).toFloat()
+        }
+        posters.visibility = vis(prefs.showPosters)
+        val footer = findViewById<TextView>(R.id.footerText)
+        footer.text = prefs.footer
+        footer.visibility = vis(prefs.showFooter && prefs.footer.isNotEmpty())
+        findViewById<View>(R.id.sceneCaption).visibility = vis(prefs.showCaption)
+        findViewById<View>(R.id.scrim).alpha = prefs.dimPct / 100f
+    }
 
     private fun checkStorage() {
         val notice = findViewById<TextView>(R.id.storageNotice)
@@ -127,49 +167,64 @@ class HomeActivity : Activity() {
     private val storageCheck = Runnable { checkStorage() }
 
     private fun refreshTiles() {
-        val hadFocus = currentFocus
-        val focusedIndex = (0 until tiles.childCount).firstOrNull { Tiles.focusTarget(tiles.getChildAt(it)) == hadFocus } ?: 0
+        tilesDirty = false
+        val focusedKey = currentFocus?.contentDescription?.toString()
         apps = Apps.all(this)
         val byPkg = apps.associateBy { it.pkg }
-        tiles.removeAllViews()
+        bigRow.removeAllViews()
+        roundRow.removeAllViews()
+        val glass = prefs.glassPct
+        val scale = prefs.tileScale
 
-        val gap = Tiles.dp(this, 14f)
-        fun add(tile: View) {
-            tiles.addView(tile, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = gap
-            })
+        val big: List<AppEntry>
+        val extra: List<AppEntry>
+        if (prefs.kidsMode) {
+            big = prefs.kidsApps.mapNotNull { byPkg[it] }.sortedBy { it.label }
+            extra = emptyList()
+        } else {
+            val pinned = prefs.pinned.mapNotNull { byPkg[it] }
+            big = pinned.take(prefs.bigTiles)
+            extra = pinned.drop(prefs.bigTiles)
+        }
+
+        for (app in big) bigRow.addView(appTile(app, scale, glass))
+        if (big.isEmpty() && !prefs.kidsMode) {
+            bigRow.addView(Tiles.makeBig(this, "Choose your apps", getDrawable(R.drawable.ic_grid), scale, glass, onClick = {
+                startActivity(Intent(this, AllAppsActivity::class.java))
+            }))
         }
 
         if (prefs.kidsMode) {
-            prefs.kidsApps.mapNotNull { byPkg[it] }.sortedBy { it.label }.forEach { add(appTile(it)) }
-            add(Tiles.make(this, getString(R.string.exit_kids), null, getDrawable(R.drawable.ic_exit), tintIcon = true, onClick = {
+            roundRow.addView(Tiles.makeRound(this, getString(R.string.exit_kids), getDrawable(R.drawable.ic_exit)!!, glass, onClick = {
                 startActivity(Intent(this, WelcomeActivity::class.java))
             }))
         } else {
-            for (pkg in prefs.pinned) {
-                if (pkg == Prefs.BROWSER) {
-                    val bro = byPkg[Prefs.TV_BRO]
-                    add(Tiles.make(this, getString(R.string.browser), bro?.banner, bro?.icon ?: getDrawable(R.drawable.ic_globe),
-                        tintIcon = bro == null, onClick = { Apps.openBrowser(this, apps) }))
-                } else {
-                    byPkg[pkg]?.let { add(appTile(it)) }
-                }
+            for (app in extra) {
+                roundRow.addView(Tiles.makeRound(this, app.label, app.icon, glass, onClick = { Apps.launch(this, app) },
+                    onLongClick = { AppOptions.show(this, app) { refreshTiles() } }))
             }
-            add(Tiles.make(this, getString(R.string.all_apps), null, getDrawable(R.drawable.ic_grid), tintIcon = true, onClick = {
-                startActivity(Intent(this, AllAppsActivity::class.java))
-            }))
-            add(Tiles.make(this, getString(R.string.settings), null, getDrawable(R.drawable.ic_gear), tintIcon = true, onClick = {
-                Apps.openAndroidSettings(this)
-            }))
-            add(Tiles.make(this, getString(R.string.launcher_settings), null, getDrawable(R.drawable.ic_sliders), tintIcon = true, onClick = {
+            roundRow.addView(Tiles.makeRound(this, getString(R.string.customize_launcher), getDrawable(R.drawable.ic_sliders)!!, glass, onClick = {
                 startActivity(Intent(this, SettingsActivity::class.java))
             }))
+            roundRow.addView(Tiles.makeRound(this, getString(R.string.all_apps), getDrawable(R.drawable.ic_grid)!!, glass, onClick = {
+                startActivity(Intent(this, AllAppsActivity::class.java))
+            }))
+            roundRow.addView(Tiles.makeRound(this, getString(R.string.wifi), getDrawable(R.drawable.ic_wifi)!!, glass, onClick = {
+                Apps.openWifiSettings(this)
+            }))
+            roundRow.addView(Tiles.makeRound(this, getString(R.string.settings), getDrawable(R.drawable.ic_gear)!!, glass, onClick = {
+                Apps.openAndroidSettings(this)
+            }))
         }
-        val target = tiles.getChildAt(focusedIndex.coerceAtMost(tiles.childCount - 1))
-        target?.let { Tiles.focusTarget(it).requestFocus() }
+        findViewById<HorizontalScrollView>(R.id.roundScroll).scrollTo(0, 0)
+
+        // Put focus back where it was, else on the first big tile.
+        val all = (0 until bigRow.childCount).map { bigRow.getChildAt(it) } + (0 until roundRow.childCount).map { roundRow.getChildAt(it) }
+        val targets = all.map { Tiles.focusTarget(it) }
+        (targets.firstOrNull { it.contentDescription?.toString() == focusedKey } ?: targets.firstOrNull())?.requestFocus()
     }
 
-    private fun appTile(app: AppEntry): View =
-        Tiles.make(this, app.label, app.banner, if (app.banner == null) app.icon else null, onClick = { Apps.launch(this, app) },
+    private fun appTile(app: AppEntry, scale: Int, glass: Int): View =
+        Tiles.makeBig(this, app.label, app.icon, scale, glass, onClick = { Apps.launch(this, app) },
             onLongClick = if (prefs.kidsMode) null else ({ AppOptions.show(this, app) { refreshTiles() } }))
 }

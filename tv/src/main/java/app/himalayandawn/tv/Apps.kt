@@ -71,6 +71,15 @@ object Apps {
         }
     }
 
+    /** The TV's Wi-Fi page, or the main Settings if this TV has no direct link. */
+    fun openWifiSettings(context: Context) {
+        try {
+            context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            openAndroidSettings(context)
+        }
+    }
+
     fun openAppInfo(context: Context, pkg: String) {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

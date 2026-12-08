@@ -19,6 +19,8 @@ class CreditsActivity : Activity() {
             appendLine()
             appendLine("Photos are cropped and resized for the TV; the CC BY-SA ones stay under CC BY-SA 4.0 (or 3.0 as marked).")
             appendLine()
+            appendLine("Movie and TV posters: this product uses the TMDB API but is not endorsed or certified by TMDB (themoviedb.org).")
+            appendLine()
             appendLine("Fonts: Mukta (Girish Dalvi, Ek Type) and Noto Serif Devanagari (The Noto Project Authors), SIL Open Font License 1.1.")
             appendLine("Bikram Sambat month table: nepali-date-converter, © 2020 Subesh Bhandari, MIT License.")
             appendLine("Tithi and festivals are calculated on the TV from sun and moon positions for Kathmandu;")

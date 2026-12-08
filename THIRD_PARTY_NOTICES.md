@@ -34,3 +34,6 @@ The days in each month for BS 2000–2090 come from [nepali-date-converter](http
 ## Astronomy
 
 The sun and moon positions follow the published low-precision formulas in Jean Meeus, *Astronomical Algorithms* (2nd ed., 1998), chapters 25 and 47. Sunrise and sunset follow the NOAA solar calculator method. No code was copied from either.
+## Movie and TV posters
+
+Poster pictures and titles come from The Movie Database (TMDB) API. This product uses the TMDB API but is not endorsed or certified by TMDB. https://www.themoviedb.org

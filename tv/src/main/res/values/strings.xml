@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="customize_launcher">Customize Launcher</string>
+    <string name="wifi">Wi-Fi</string>
     <string name="app_name">आशा &amp; अर्जुन TV</string>
     <string name="dream_name">आशा &amp; अर्जुन calendar</string>
     <string name="upcoming_festivals">आउँदै गरेका चाडपर्व</string>
