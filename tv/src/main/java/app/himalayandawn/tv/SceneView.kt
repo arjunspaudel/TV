@@ -14,20 +14,30 @@ import android.view.View
 import org.json.JSONArray
 import java.util.concurrent.Executors
 
-data class Scene(val id: String, val title: String, val author: String, val license: String, val source: String)
+/** One background photo. [file] is set for photos you added; built-in ones come from the app's assets. */
+data class Scene(
+    val id: String,
+    val title: String,
+    val author: String,
+    val license: String,
+    val source: String,
+    val file: String? = null,
+)
 
 /**
- * Full-screen photo of Nepal that slowly drifts and cross-fades to the next one.
- * Animation is driven by its own clock, so it stays gentle even with the TV's
- * system animations switched off.
+ * Full-screen photo that cross-fades to the next one. By default it shows each photo exactly as it
+ * is (no zoom, no darkening); "slow drift" in the launcher settings adds a gentle push-in.
+ * Animation is driven by its own clock, so it works even with the TV's system animations switched off.
  */
 class SceneView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     var intervalMs: Long = 60_000L
     var onSceneChanged: ((Scene) -> Unit)? = null
 
-    private val scenes: List<Scene> = loadScenes(context)
-    private var order: MutableList<Int> = scenes.indices.shuffled().toMutableList()
+    private var scenes: List<Scene> = emptyList()
+    private var order: MutableList<Int> = mutableListOf()
     private var position = 0
+    private var drift = false
+    private var shuffle = true
 
     private var current: Bitmap? = null
     private var next: Bitmap? = null
@@ -42,14 +52,37 @@ class SceneView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
 
     val currentScene: Scene? get() = scenes.getOrNull(order.getOrNull(position) ?: -1)
 
+    init {
+        reloadScenes()
+    }
+
+    /** Re-reads the settings and your photo folder. Keeps what is on screen if nothing changed. */
+    private fun reloadScenes() {
+        val prefs = Prefs(context)
+        drift = prefs.drift
+        shuffle = prefs.shuffle
+        val fresh = Backgrounds.scenes(context)
+        if (order.isNotEmpty() && fresh.map { it.id } == scenes.map { it.id }) return
+        scenes = fresh
+        order = (if (shuffle) scenes.indices.shuffled() else scenes.indices.toList()).toMutableList()
+        position = 0
+        current = null
+        next = null
+        fadeStart = 0
+    }
+
     fun start() {
-        if (running || scenes.isEmpty()) return
+        if (running) return
+        reloadScenes()
+        if (scenes.isEmpty()) return
         running = true
         if (current == null) {
             decode(order[position]) { bmp ->
-                current = bmp
-                shownAt = SystemClock.uptimeMillis()
-                currentScene?.let { onSceneChanged?.invoke(it) }
+                if (bmp != null) {
+                    current = bmp
+                    shownAt = SystemClock.uptimeMillis()
+                    currentScene?.let { onSceneChanged?.invoke(it) }
+                }
                 scheduleNext()
                 invalidate()
             }
@@ -76,7 +109,7 @@ class SceneView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
 
     fun show(id: String) {
         val index = scenes.indexOfFirst { it.id == id }
-        if (index < 0 || index == order[position]) return
+        if (index < 0 || order.isEmpty() || index == order[position]) return
         val showing = order[position]
         order.remove(index)
         position = order.indexOf(showing)
@@ -94,29 +127,42 @@ class SceneView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
     private fun advance() {
         if (!running || scenes.size < 2) return
         val nextPos = (position + 1) % order.size
-        if (nextPos == 0) {
+        if (nextPos == 0 && shuffle) {
             // New round: reshuffle, without repeating the photo on screen.
             val showing = order[position]
             order.shuffle()
             if (order[0] == showing) java.util.Collections.swap(order, 0, 1)
             position = order.indexOf(showing)
         }
-        decode(order[nextPos]) { bmp ->
-            next = bmp
-            position = nextPos
-            fadeStart = SystemClock.uptimeMillis()
-            currentScene?.let { onSceneChanged?.invoke(it) }
-            invalidate()
+        val target = (position + 1) % order.size
+        decode(order[target]) { bmp ->
+            position = target
+            if (bmp != null) {
+                next = bmp
+                fadeStart = SystemClock.uptimeMillis()
+                currentScene?.let { onSceneChanged?.invoke(it) }
+                invalidate()
+            }
         }
         scheduleNext()
     }
 
-    private fun decode(index: Int, done: (Bitmap) -> Unit) {
-        val id = scenes[index].id
+    private fun decode(index: Int, done: (Bitmap?) -> Unit) {
+        val scene = scenes[index]
         io.execute {
-            val bmp = context.assets.open("scenes/$id.jpg").use { BitmapFactory.decodeStream(it) }
-            main.post { if (running && bmp != null) done(bmp) }
+            val bmp = try { load(scene) } catch (e: Throwable) { null }
+            main.post { if (running) done(bmp) }
         }
+    }
+
+    private fun load(scene: Scene): Bitmap? {
+        val path = scene.file
+        if (path == null) return context.assets.open("scenes/${scene.id}.jpg").use { BitmapFactory.decodeStream(it) }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 1920 && bounds.outHeight / (sample * 2) >= 1080) sample *= 2
+        return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -136,13 +182,13 @@ class SceneView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
             }
         }
         if (!running) return
-        if (fadeStart > 0) postInvalidateOnAnimation() else postInvalidateDelayed(DRIFT_FRAME_MS)
+        if (fadeStart > 0) postInvalidateOnAnimation() else if (drift) postInvalidateDelayed(DRIFT_FRAME_MS)
     }
 
-    /** Centre-crop with a slow push-in over the scene's lifetime. */
+    /** Centre-crop to fill the screen, with an optional slow push-in over the photo's lifetime. */
     private fun drawPhoto(canvas: Canvas, bmp: Bitmap, ageMs: Long, alpha: Int) {
         val life = (intervalMs + FADE_MS).toFloat()
-        val p = (ageMs / life).coerceIn(0f, 1f)
+        val p = if (drift) (ageMs / life).coerceIn(0f, 1f) else 0f
         val base = maxOf(width / bmp.width.toFloat(), height / bmp.height.toFloat())
         val s = base * (1f + 0.05f * p)
         matrix.reset()
@@ -156,6 +202,7 @@ class SceneView @JvmOverloads constructor(context: Context, attrs: AttributeSet?
         private const val FADE_MS = 4000L
         private const val DRIFT_FRAME_MS = 66L
 
+        /** The built-in Nepal photos and their credits. */
         fun loadScenes(context: Context): List<Scene> {
             val text = context.assets.open("scenes/scenes.json").bufferedReader().use { it.readText() }.trimStart('﻿')
             val arr = JSONArray(text)

@@ -24,7 +24,13 @@ jobs:
           echo "$KEY" | base64 -d > signing/tv.jks
           printf 'storeFile=tv.jks\nstorePassword=%s\nkeyAlias=tv\nkeyPassword=%s\n' "$PASS" "$PASS" > signing/keystore.properties
       - name: Test and build
-        run: bash gradlew :tv:testDebugUnitTest :tv:assembleRelease
+        run: |
+          set -o pipefail
+          bash gradlew :tv:testDebugUnitTest :tv:assembleRelease --console=plain 2>&1 | tee build.log
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -E '^e: |error:|What went wrong|Execution failed|FAILED|AssertionError' -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
       - uses: actions/upload-artifact@v4
         with:
           name: aasha-arjun-tv

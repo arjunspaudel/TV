@@ -10,17 +10,21 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Optional darkening over the photo; its strength is set in Launcher settings (0 = none). -->
     <View
+        android:id="@+id/scrim"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:alpha="0"
         android:background="@drawable/scrim" />
 
-    <!-- Local clock and AD date -->
+    <!-- Local clock and AD date, top left -->
     <LinearLayout
+        android:id="@+id/clockBlock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="48dp"
-        android:layout_marginTop="32dp"
+        android:layout_marginTop="22dp"
         android:orientation="vertical">
 
         <LinearLayout
@@ -36,7 +40,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/mukta_extralight"
                 android:letterSpacing="-0.02"
-                android:textSize="72sp" />
+                android:textSize="52sp" />
 
             <TextView
                 android:id="@+id/clockAmPm"
@@ -45,7 +49,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:fontFamily="@font/mukta_light"
-                android:textSize="24sp" />
+                android:textSize="20sp" />
         </LinearLayout>
 
         <TextView
@@ -53,58 +57,224 @@
             style="@style/Dawn.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textSize="18sp" />
+            android:layout_marginTop="2dp"
+            android:textSize="15sp" />
 
         <TextView
             android:id="@+id/localLabel"
             style="@style/Dawn.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:fontFamily="@font/mukta_light"
-            android:textColor="@color/snow_dim"
-            android:textSize="12sp" />
+            android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Welcome and names in gold -->
+    <!-- Welcome, names and tagline -->
     <app.himalayandawn.tv.WelcomeNamesView
         android:id="@+id/welcomeNames"
-        android:layout_width="400dp"
-        android:layout_height="124dp"
-        android:layout_marginStart="48dp"
-        android:layout_marginTop="212dp" />
-
-    <!-- Bikram Sambat card and festivals -->
-    <LinearLayout
-        android:layout_width="270dp"
+        android:layout_width="460dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:layout_marginTop="32dp"
-        android:layout_marginEnd="48dp"
+        android:layout_marginStart="44dp"
+        android:layout_marginTop="100dp" />
+
+    <!-- Big app tiles -->
+    <LinearLayout
+        android:id="@+id/bigRow"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="48dp"
+        android:layout_marginTop="262dp"
+        android:clipChildren="false"
+        android:orientation="horizontal" />
+
+    <!-- Round buttons: extra pinned apps, Customize, All apps, Wi-Fi, Settings -->
+    <HorizontalScrollView
+        android:id="@+id/roundScroll"
+        android:layout_width="450dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="42dp"
+        android:layout_marginTop="378dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:fadingEdgeLength="0dp"
+        android:paddingStart="6dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="6dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/roundRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <!-- Bottom left: footer line and optional photo caption -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="48dp"
+        android:layout_marginBottom="16dp"
         android:orientation="vertical">
 
-        <include layout="@layout/calendar_card" />
-
         <TextView
-            android:id="@+id/festivalHeader"
+            android:id="@+id/footerText"
             style="@style/Dawn.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:fontFamily="@font/mukta_medium"
-            android:letterSpacing="0.1"
-            android:text="@string/upcoming_festivals"
+            android:fontFamily="@font/mukta_regular"
+            android:letterSpacing="0.2"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/sceneCaption"
+            style="@style/Dawn.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="@font/mukta_light"
             android:textColor="@color/snow_dim"
-            android:textSize="12sp"
+            android:textSize="10sp"
             android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Right column: Nepali date and time, then festivals -->
+    <LinearLayout
+        android:id="@+id/rightCol"
+        android:layout_width="236dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:layout_marginTop="22dp"
+        android:layout_marginEnd="40dp"
+        android:orientation="vertical"
+        android:padding="14dp">
 
         <LinearLayout
-            android:id="@+id/festivalList"
+            android:id="@+id/nepalPanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/bsDate"
+                style="@style/Dawn.Text.Devanagari"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontVariationSettings="'wght' 600"
+                android:includeFontPadding="true"
+                android:textSize="30sp" />
+
+            <TextView
+                android:id="@+id/bsYearDay"
+                style="@style/Dawn.Text.Devanagari"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontVariationSettings="'wght' 500"
+                android:textColor="@color/snow"
+                android:textSize="15sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
+                android:background="@color/glass_line" />
+
+            <TextView
+                android:id="@+id/tithiLine"
+                style="@style/Dawn.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/mukta_medium"
+                android:textColor="@color/saffron"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/todayFestival"
+                style="@style/Dawn.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:fontFamily="@font/mukta_light"
+                android:textColor="@color/blush"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:baselineAligned="true"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/nepalTime"
+                    style="@style/Dawn.Text.Devanagari"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontVariationSettings="'wght' 400"
+                    android:includeFontPadding="true"
+                    android:textColor="@color/snow"
+                    android:textSize="38sp" />
+
+                <TextView
+                    android:id="@+id/nepalAmPm"
+                    style="@style/Dawn.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:fontFamily="@font/mukta_light"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Dawn.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/mukta_light"
+                android:text="@string/nepal_time"
+                android:textColor="@color/snow_dim"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/festivalBlock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/festivalHeader"
+                style="@style/Dawn.Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/mukta_medium"
+                android:gravity="center"
+                android:text="@string/upcoming_festivals"
+                android:textColor="@color/saffron"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/festivalList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
     </LinearLayout>
+
+    <!-- Movie poster collage, bottom right -->
+    <app.himalayandawn.tv.PosterCollageView
+        android:id="@+id/posters"
+        android:layout_width="420dp"
+        android:layout_height="120dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="40dp"
+        android:layout_marginBottom="10dp" />
 
     <!-- Gentle low-storage notice -->
     <TextView
@@ -112,64 +282,14 @@
         style="@style/Dawn.Text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="48dp"
-        android:layout_marginTop="338dp"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="22dp"
         android:background="@drawable/card_bg"
-        android:maxWidth="420dp"
-        android:paddingStart="18dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="18dp"
-        android:paddingBottom="10dp"
-        android:textSize="13sp"
+        android:maxWidth="360dp"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp"
+        android:textSize="12sp"
         android:visibility="gone" />
-
-    <!-- Bottom: Dhaka band, app tiles, scene caption -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:orientation="vertical">
-
-        <app.himalayandawn.tv.DhakaBandView
-            android:layout_width="match_parent"
-            android:layout_height="8dp"
-            android:layout_marginStart="48dp"
-            android:layout_marginEnd="48dp"
-            android:alpha="0.75" />
-
-        <HorizontalScrollView
-            android:id="@+id/tileScroll"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:fadingEdgeLength="0dp"
-            android:paddingStart="44dp"
-            android:paddingTop="18dp"
-            android:paddingEnd="44dp"
-            android:paddingBottom="4dp"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:id="@+id/tiles"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:clipChildren="false"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
-
-        <TextView
-            android:id="@+id/sceneCaption"
-            style="@style/Dawn.Text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="48dp"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="14dp"
-            android:fontFamily="@font/mukta_light"
-            android:textColor="@color/snow_dim"
-            android:textSize="11sp" />
-    </LinearLayout>
 </FrameLayout>
